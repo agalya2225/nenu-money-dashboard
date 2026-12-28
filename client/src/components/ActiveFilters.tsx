@@ -85,7 +85,7 @@ export function ActiveFilters({
         <button
           key={chip.id}
           type="button"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-950"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[rgb(34_227_154_/_0.25)] bg-[rgb(34_227_154_/_0.12)] px-3 py-1.5 text-sm font-medium text-[var(--green)]"
           aria-label={`Remove ${chip.label}`}
           onClick={chip.onClear}
         >

@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { CategorySummaryResponse } from "../api.ts";
 import { formatPaise } from "../lib/formatMoney.ts";
 import { StatusBanner } from "./StatusBanner.tsx";
@@ -9,29 +9,21 @@ type Props = {
   onCategorySelect: (category: string) => void;
 };
 
-const BAR_COLORS = [
-  "#0f766e",
-  "#1d4ed8",
-  "#7c3aed",
-  "#b45309",
-  "#be123c",
-  "#0f766e",
-  "#0369a1",
-  "#4f46e5",
-  "#a16207",
-  "#334155",
+const PIE_COLORS = [
+  "#22e39a",
+  "#2dd4bf",
+  "#38bdf8",
+  "#818cf8",
+  "#fbbf24",
+  "#fb7185",
+  "#a3e635",
+  "#34d399",
+  "#60a5fa",
+  "#c084fc",
 ];
 
 function formatShare(shareBps: number): string {
   return `${(shareBps / 100).toFixed(1)}%`;
-}
-
-function categoryFromBarClick(row: unknown): string | null {
-  if (!row || typeof row !== "object") {
-    return null;
-  }
-  const category = "category" in row ? row.category : undefined;
-  return typeof category === "string" ? category : null;
 }
 
 function ChartTooltip({
@@ -46,12 +38,12 @@ function ChartTooltip({
   }
   const row = payload[0].payload;
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm">
-      <p className="font-medium text-slate-900">{row.category}</p>
-      <p className="tabular-nums text-slate-700">
+    <div className="chart-tooltip">
+      <p className="font-semibold text-white">{row.category}</p>
+      <p className="mt-0.5 tabular-nums text-[var(--muted)]">
         {formatPaise(row.amountMinor)} · {formatShare(row.shareBps)}
       </p>
-      <p className="mt-1 text-xs text-slate-500">Click to list these transactions</p>
+      <p className="mt-1 text-xs text-[var(--muted)]">Click to list these transactions</p>
     </div>
   );
 }
@@ -60,15 +52,17 @@ export function ExpenseByCategory({ summary, selectedCategory, onCategorySelect 
   const chartRows = summary.categories;
 
   return (
-    <section className="panel" aria-labelledby="category-heading">
+    <section className="panel h-full" aria-labelledby="category-heading">
       <header className="panel-header">
-        <h2 id="category-heading" className="panel-title">
-          Expenses by category
-        </h2>
-        <p className="panel-copy">
-          Same formula as the expense card: expense + fee − refund. Use a bar or a table row to
-          list that category. {formatPaise(summary.expensesMinor)} total.
-        </p>
+        <div>
+          <h2 id="category-heading" className="panel-title">
+            Spending
+          </h2>
+          <p className="panel-copy">
+            Expense + fee − refund. {formatPaise(summary.expensesMinor)} total. Use a slice or
+            table row to list that category.
+          </p>
+        </div>
       </header>
 
       {chartRows.length === 0 ? (
@@ -79,53 +73,76 @@ export function ExpenseByCategory({ summary, selectedCategory, onCategorySelect 
         </div>
       ) : (
         <>
-          <div className="px-2 py-4 sm:px-4">
-            <div className="h-64 w-full sm:h-80 lg:h-[28rem]" aria-hidden="true">
+          <div className="grid gap-2 px-3 py-4 sm:px-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-1 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <div className="relative mx-auto h-52 w-full max-w-xs" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={chartRows}
-                  layout="vertical"
-                  margin={{ top: 8, right: 16, left: 4, bottom: 8 }}
-                  style={{ cursor: "pointer" }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                  <XAxis
-                    type="number"
-                    tickFormatter={(value: number) => formatPaise(value)}
-                    tick={{ fontSize: 11, fill: "#64748b" }}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="category"
-                    width={110}
-                    tick={{ fontSize: 11, fill: "#334155" }}
-                  />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Bar
+                <PieChart>
+                  <Pie
+                    data={chartRows}
                     dataKey="amountMinor"
-                    radius={[0, 4, 4, 0]}
-                    maxBarSize={28}
-                    onClick={(row) => {
-                      const category = categoryFromBarClick(row);
-                      if (category) {
-                        onCategorySelect(category);
+                    nameKey="category"
+                    innerRadius={58}
+                    outerRadius={86}
+                    paddingAngle={2}
+                    stroke="rgba(7,11,20,0.8)"
+                    style={{ cursor: "pointer" }}
+                    onClick={(_, index) => {
+                      const row = chartRows[index];
+                      if (row) {
+                        onCategorySelect(row.category);
                       }
                     }}
                   >
                     {chartRows.map((row, index) => (
                       <Cell
                         key={row.category}
-                        fill={BAR_COLORS[index % BAR_COLORS.length]}
+                        fill={PIE_COLORS[index % PIE_COLORS.length]}
                         opacity={selectedCategory && selectedCategory !== row.category ? 0.35 : 1}
                       />
                     ))}
-                  </Bar>
-                </BarChart>
+                  </Pie>
+                  <Tooltip content={<ChartTooltip />} />
+                </PieChart>
               </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <p className="text-[11px] font-semibold tracking-wide text-[var(--muted)] uppercase">
+                  Total
+                </p>
+                <p className="text-sm font-semibold tabular-nums text-white">
+                  {formatPaise(summary.expensesMinor)}
+                </p>
+              </div>
             </div>
+
+            <ul className="max-h-52 space-y-1 overflow-auto pr-1">
+              {chartRows.map((row, index) => {
+                const selected = selectedCategory === row.category;
+                return (
+                  <li key={row.category}>
+                    <button
+                      type="button"
+                      className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm ${
+                        selected ? "bg-white/5" : "hover:bg-white/5"
+                      }`}
+                      aria-pressed={selected}
+                      onClick={() => onCategorySelect(row.category)}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ background: PIE_COLORS[index % PIE_COLORS.length] }}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-[#d5deee]">{row.category}</span>
+                      <span className="shrink-0 tabular-nums text-[var(--muted)]">
+                        {formatShare(row.shareBps)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
-          <div className="table-wrap border-t border-slate-100">
+          <div className="table-wrap border-t border-[var(--line)]">
             <table className="data-table min-w-[28rem]">
               <caption className="sr-only">
                 Expense totals by category. Each category name filters the transaction list.
@@ -141,15 +158,15 @@ export function ExpenseByCategory({ summary, selectedCategory, onCategorySelect 
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--line)]">
                 {summary.categories.map((row) => {
                   const selected = selectedCategory === row.category;
                   return (
-                    <tr key={row.category} className={selected ? "bg-indigo-50" : undefined}>
-                      <th scope="row" className="font-medium text-slate-900">
+                    <tr key={row.category} className={selected ? "row-selected" : undefined}>
+                      <th scope="row" className="font-medium text-white">
                         <button
                           type="button"
-                          className="-mx-2 rounded-md px-2 py-2 text-left font-medium hover:bg-indigo-50"
+                          className="-mx-2 rounded-md px-2 py-2 text-left font-medium hover:bg-white/5"
                           aria-pressed={selected}
                           aria-label={`${selected ? "Clear filter for" : "Show transactions for"} ${row.category}`}
                           onClick={() => onCategorySelect(row.category)}
@@ -157,10 +174,10 @@ export function ExpenseByCategory({ summary, selectedCategory, onCategorySelect 
                           {row.category}
                         </button>
                       </th>
-                      <td className="whitespace-nowrap text-right tabular-nums text-slate-900">
+                      <td className="whitespace-nowrap text-right tabular-nums">
                         {formatPaise(row.amountMinor)}
                       </td>
-                      <td className="whitespace-nowrap text-right tabular-nums text-slate-600">
+                      <td className="whitespace-nowrap text-right tabular-nums text-[var(--muted)]">
                         {formatShare(row.shareBps)}
                       </td>
                     </tr>

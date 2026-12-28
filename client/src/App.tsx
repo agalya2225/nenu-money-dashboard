@@ -21,17 +21,20 @@ import {
   type PeriodFilter,
 } from "./components/DashboardFilters.tsx";
 import { ExpenseByCategory } from "./components/ExpenseByCategory.tsx";
+import { MenuIcon } from "./components/Icons.tsx";
 import { ImportWarnings } from "./components/ImportWarnings.tsx";
 import { MonthlyTotals } from "./components/MonthlyTotals.tsx";
+import { Sidebar, type SectionId } from "./components/Sidebar.tsx";
 import { PanelSkeleton, StatusBanner, SummarySkeleton } from "./components/StatusBanner.tsx";
 import { SummaryCards } from "./components/SummaryCards.tsx";
 import { TransactionList } from "./components/TransactionList.tsx";
 
 const PAGE_SIZE = 25;
+const SECTION_IDS: SectionId[] = ["overview", "analytics", "transactions", "warnings"];
 
-function scrollToTransactions() {
+function scrollToSection(id: string) {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document.getElementById("transaction-list")?.scrollIntoView({
+  document.getElementById(id)?.scrollIntoView({
     behavior: reduceMotion ? "auto" : "smooth",
     block: "start",
   });
@@ -48,6 +51,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [listBusy, setListBusy] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<SectionId>("overview");
 
   const [account, setAccount] = useState<AccountFilter>("all");
   const [period, setPeriod] = useState<PeriodFilter>("all");
@@ -156,6 +161,39 @@ export default function App() {
     };
   }, [transactionFilters, reloadToken]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setNavOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const nodes = SECTION_IDS.map((id) => document.getElementById(id)).filter(
+      (node): node is HTMLElement => node != null,
+    );
+    if (nodes.length === 0) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        const id = visible?.target.id;
+        if (id === "overview" || id === "analytics" || id === "transactions" || id === "warnings") {
+          setActiveSection(id);
+        }
+      },
+      { rootMargin: "-20% 0px -55% 0px", threshold: [0.15, 0.35, 0.6] },
+    );
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [summary, categorySummary, transactions, status]);
+
   const retry = () => {
     setError(null);
     setReloadToken((token) => token + 1);
@@ -183,12 +221,12 @@ export default function App() {
 
   const handleMonthSelect = (nextMonth: string) => {
     setMonth((current) => (current === nextMonth ? null : nextMonth));
-    scrollToTransactions();
+    scrollToSection("transactions");
   };
 
   const handleCategorySelect = (nextCategory: string) => {
     setCategoryFilter((current) => (current === nextCategory ? null : nextCategory));
-    scrollToTransactions();
+    scrollToSection("transactions");
   };
 
   const clearAllFilters = () => {
@@ -212,30 +250,81 @@ export default function App() {
 
   const warnings = status?.lastRun?.warnings ?? [];
   const lastLoad = status?.lastRun?.finishedAt ?? status?.lastRun?.startedAt;
+  const transactionCount =
+    typeof status?.transactionCount === "number" ? status.transactionCount : null;
+
+  const goTo = (id: SectionId) => {
+    setActiveSection(id);
+    setNavOpen(false);
+    scrollToSection(id);
+  };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <a className="skip-link" href="#transaction-list">
+    <div className="app-shell">
+      <a className="skip-link" href="#transactions">
         Skip to transactions
       </a>
 
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-          <p className="text-sm font-medium text-slate-500">Nenu · Money Dashboard</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Money dashboard</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
-            Totals are calculated on the server in paise.
-            {typeof status?.transactionCount === "number"
-              ? ` ${status.transactionCount} transactions loaded.`
-              : ""}
-            {lastLoad ? ` Last import ${new Date(lastLoad).toLocaleString()}.` : ""}
-          </p>
-        </div>
-      </header>
+      {navOpen ? (
+        <button
+          type="button"
+          className="nav-backdrop"
+          aria-label="Close menu"
+          onClick={() => setNavOpen(false)}
+        />
+      ) : null}
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        {error ? (
-          <div className="mb-6">
+      <Sidebar
+        open={navOpen}
+        active={activeSection}
+        warningCount={warnings.length}
+        onNavigate={goTo}
+        onClose={() => setNavOpen(false)}
+      />
+
+      <div className="min-w-0">
+        <header className="topbar">
+          <button
+            type="button"
+            className="btn h-11 w-11 min-w-11 p-0 lg:hidden"
+            aria-label="Open menu"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen(true)}
+          >
+            <MenuIcon className="h-5 w-5" />
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--muted)] uppercase">
+              Overview
+            </p>
+            <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+              Money dashboard
+            </h1>
+          </div>
+
+          <dl className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-2">
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2">
+              <dt className="text-[10px] font-semibold tracking-[0.08em] text-[var(--muted)] uppercase">
+                Last import
+              </dt>
+              <dd className="mt-0.5 text-sm font-medium text-white">
+                {lastLoad ? new Date(lastLoad).toLocaleString() : "—"}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2">
+              <dt className="text-[10px] font-semibold tracking-[0.08em] text-[var(--muted)] uppercase">
+                Loaded
+              </dt>
+              <dd className="mt-0.5 text-sm font-medium tabular-nums text-white">
+                {transactionCount == null ? "—" : `${transactionCount.toLocaleString()} txns`}
+              </dd>
+            </div>
+          </dl>
+        </header>
+
+        <main className="content">
+          {error ? (
             <StatusBanner
               tone="error"
               title="Could not load some dashboard data"
@@ -244,80 +333,91 @@ export default function App() {
             >
               {error}
             </StatusBanner>
-          </div>
-        ) : null}
+          ) : null}
 
-        <div className="space-y-6 sm:space-y-8">
-          <DashboardFilters
-            account={account}
-            period={period}
-            customFrom={customFrom}
-            customTo={customTo}
-            search={searchInput}
-            onAccountChange={setAccount}
-            onPeriodChange={setPeriod}
-            onCustomFromChange={(next) => {
-              if (next) {
-                setCustomFrom(next);
-              }
-            }}
-            onCustomToChange={(next) => {
-              if (next) {
-                setCustomTo(next);
-              }
-            }}
-            onSearchChange={setSearchInput}
-          />
-
-          <ActiveFilters
-            account={account}
-            period={period}
-            customFrom={customFrom}
-            customTo={customTo}
-            search={searchInput}
-            month={month}
-            category={categoryFilter}
-            onClearAccount={() => setAccount("all")}
-            onClearPeriod={() => setPeriod("all")}
-            onClearSearch={() => {
-              setSearchInput("");
-              setQ("");
-            }}
-            onClearMonth={() => setMonth(null)}
-            onClearCategory={() => setCategoryFilter(null)}
-            onClearAll={clearAllFilters}
-          />
-
-          {summary ? (
-            <>
-              <SummaryCards summary={summary} />
-              <MonthlyTotals
-                months={summary.byMonth}
-                selectedMonth={month}
-                onMonthSelect={handleMonthSelect}
-              />
-            </>
-          ) : error ? (
-            <StatusBanner tone="error" title="Summary is unavailable">
-              Use Try again above after the API is reachable.
-            </StatusBanner>
-          ) : (
-            <SummarySkeleton />
-          )}
-
-          {categorySummary ? (
-            <ExpenseByCategory
-              summary={categorySummary}
-              selectedCategory={categoryFilter}
-              onCategorySelect={handleCategorySelect}
+          <div id="overview" className="anchor-section grid gap-4">
+            <DashboardFilters
+              account={account}
+              period={period}
+              customFrom={customFrom}
+              customTo={customTo}
+              search={searchInput}
+              onAccountChange={setAccount}
+              onPeriodChange={setPeriod}
+              onCustomFromChange={(next) => {
+                if (next) {
+                  setCustomFrom(next);
+                }
+              }}
+              onCustomToChange={(next) => {
+                if (next) {
+                  setCustomTo(next);
+                }
+              }}
+              onSearchChange={setSearchInput}
             />
-          ) : error ? (
-            <StatusBanner tone="error" title="Category totals are unavailable" />
-          ) : (
-            <PanelSkeleton label="Loading category totals" />
-          )}
 
-          <ImportWarnings warnings={warnings} loading={status == null && error == null} />
+            <ActiveFilters
+              account={account}
+              period={period}
+              customFrom={customFrom}
+              customTo={customTo}
+              search={searchInput}
+              month={month}
+              category={categoryFilter}
+              onClearAccount={() => setAccount("all")}
+              onClearPeriod={() => setPeriod("all")}
+              onClearSearch={() => {
+                setSearchInput("");
+                setQ("");
+              }}
+              onClearMonth={() => setMonth(null)}
+              onClearCategory={() => setCategoryFilter(null)}
+              onClearAll={clearAllFilters}
+            />
+
+            {summary ? (
+              <SummaryCards summary={summary} transactionCount={transactionCount} />
+            ) : error ? (
+              <StatusBanner tone="error" title="Summary is unavailable">
+                Use Try again above after the API is reachable.
+              </StatusBanner>
+            ) : (
+              <SummarySkeleton />
+            )}
+          </div>
+
+          <div
+            id="analytics"
+            className="anchor-section grid gap-4 xl:grid-cols-5 xl:items-start"
+          >
+            <div className="min-w-0 xl:col-span-3">
+              {summary ? (
+                <MonthlyTotals
+                  months={summary.byMonth}
+                  selectedMonth={month}
+                  onMonthSelect={handleMonthSelect}
+                />
+              ) : error ? (
+                <StatusBanner tone="error" title="Monthly totals are unavailable" />
+              ) : (
+                <PanelSkeleton label="Loading monthly totals" />
+              )}
+            </div>
+            <div className="min-w-0 xl:col-span-2">
+              {categorySummary ? (
+                <ExpenseByCategory
+                  summary={categorySummary}
+                  selectedCategory={categoryFilter}
+                  onCategorySelect={handleCategorySelect}
+                />
+              ) : error ? (
+                <StatusBanner tone="error" title="Category totals are unavailable" />
+              ) : (
+                <PanelSkeleton label="Loading category totals" />
+              )}
+            </div>
+          </div>
 
           {transactions ? (
             <TransactionList
@@ -343,8 +443,10 @@ export default function App() {
           ) : (
             <PanelSkeleton label="Loading transactions" />
           )}
-        </div>
-      </main>
+
+          <ImportWarnings warnings={warnings} loading={status == null && error == null} />
+        </main>
+      </div>
     </div>
   );
 }

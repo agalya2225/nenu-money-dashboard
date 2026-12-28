@@ -32,18 +32,20 @@ export function DashboardFilters({
   return (
     <section className="panel" aria-labelledby="filters-heading">
       <header className="panel-header">
-        <h2 id="filters-heading" className="panel-title">
-          Filters
-        </h2>
-        <p className="panel-copy">
-          Account and dates apply to the summary, monthly table, category chart, and transaction
-          list. Search only filters the transaction list.
-        </p>
+        <div>
+          <h2 id="filters-heading" className="panel-title">
+            Filters
+          </h2>
+          <p className="panel-copy">
+            Account and dates apply to the summary, charts, and transaction list. Search only
+            filters the transaction list.
+          </p>
+        </div>
       </header>
 
-      <div className="grid gap-4 px-4 py-4 sm:px-6 md:grid-cols-3">
-        <label className="field-label">
-          Account
+      <div className="grid gap-5 px-4 py-5 sm:px-6 lg:grid-cols-3">
+        <label>
+          <span className="field-label">Account</span>
           <select
             className="field-control"
             value={account}
@@ -55,8 +57,8 @@ export function DashboardFilters({
           </select>
         </label>
 
-        <label className="field-label">
-          Period
+        <label>
+          <span className="field-label">Period</span>
           <select
             className="field-control"
             value={period}
@@ -67,8 +69,8 @@ export function DashboardFilters({
           </select>
         </label>
 
-        <label className="field-label">
-          Search transactions
+        <label>
+          <span className="field-label">Search</span>
           <input
             type="search"
             className="field-control"
@@ -82,9 +84,9 @@ export function DashboardFilters({
       </div>
 
       {period === "custom" ? (
-        <div className="grid gap-4 border-t border-slate-100 px-4 py-4 sm:grid-cols-2 sm:px-6">
-          <label className="field-label">
-            From
+        <div className="grid gap-5 border-t border-[var(--line)] px-4 py-5 sm:grid-cols-2 sm:px-6">
+          <label>
+            <span className="field-label">From</span>
             <input
               type="date"
               className="field-control"
@@ -92,8 +94,8 @@ export function DashboardFilters({
               onChange={(event) => onCustomFromChange(event.target.value)}
             />
           </label>
-          <label className="field-label">
-            To
+          <label>
+            <span className="field-label">To</span>
             <input
               type="date"
               className="field-control"
